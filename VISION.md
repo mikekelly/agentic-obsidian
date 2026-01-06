@@ -55,9 +55,12 @@ Knowledge bases are stored in `~/agentic-obsidian/{knowledge-base-name}/`, each 
 
 ### Chat Pane
 
+- Agent is built with Claude Agent SDK
 - Multiple tabs for concurrent chat threads with the AI agent
 - Each thread maintains its own conversation context about the knowledge base
 - Agent can read, create, and modify files in the knowledge base
+- Agent should load from .claude/skills, be able to spawn sub agents
+- Agent must have a way to reference files (and specific liens) in the vault which the user can click and it will bring up in the file pane on the right.
 
 ### File Viewer
 
