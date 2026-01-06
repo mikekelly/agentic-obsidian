@@ -82,23 +82,29 @@ async function handleChatMessage(
     // Get agent response
     const agentResponse = await agent.chat(message);
 
-    // Save assistant message
-    const assistantMessage = await chatStore.addMessage(knowledgeBaseName, threadId, {
-      role: 'assistant',
-      content: agentResponse.content,
-      fileReferences: agentResponse.fileReferences,
-    });
+    // Only save and send if there's actual content
+    if (agentResponse.content && agentResponse.content.trim() !== '') {
+      // Save assistant message
+      const assistantMessage = await chatStore.addMessage(knowledgeBaseName, threadId, {
+        role: 'assistant',
+        content: agentResponse.content,
+        fileReferences: agentResponse.fileReferences,
+      });
 
-    // Send response
-    const response: WSMessage = {
-      type: 'chat:response',
-      threadId,
-      payload: {
+      // Send response
+      const response: WSMessage = {
+        type: 'chat:response',
         threadId,
-        message: assistantMessage,
-      } as ChatResponsePayload,
-    };
-    ws.send(JSON.stringify(response));
+        payload: {
+          threadId,
+          message: assistantMessage,
+        } as ChatResponsePayload,
+      };
+      ws.send(JSON.stringify(response));
+    } else {
+      // Agent returned empty response - send error
+      sendError(ws, 'Agent returned empty response', threadId);
+    }
   } catch (error) {
     console.error('Chat error:', error);
     sendError(ws, error instanceof Error ? error.message : 'Unknown error', threadId);

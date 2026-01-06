@@ -24,6 +24,7 @@ export default function App() {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   // API and WebSocket
   const api = useApi();
@@ -134,7 +135,9 @@ export default function App() {
     });
 
     const unsubError = subscribe('chat:error', (message: WSMessage) => {
-      console.error('Chat error:', message.payload);
+      const errorPayload = message.payload as { error: string };
+      console.error('Chat error:', errorPayload.error);
+      setChatError(errorPayload.error);
       setChatLoading(false);
     });
 
@@ -187,6 +190,7 @@ export default function App() {
   const handleSendMessage = (message: string) => {
     if (!selectedKb || !activeThreadId) return;
 
+    setChatError(null); // Clear any previous error
     setChatLoading(true);
     sendChatMessage(activeThreadId, selectedKb, message);
   };
@@ -280,6 +284,7 @@ export default function App() {
               onFileReferenceClick={handleFileReferenceClick}
               isLoading={chatLoading}
               isConnected={isConnected}
+              error={chatError}
             />
             <FileViewer
               filePath={selectedFile}

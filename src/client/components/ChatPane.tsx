@@ -12,6 +12,7 @@ interface ChatPaneProps {
   onFileReferenceClick: (ref: FileReference) => void;
   isLoading: boolean;
   isConnected: boolean;
+  error: string | null;
 }
 
 function parseFileReferences(content: string): Array<{ type: 'text' | 'fileRef'; value: string; ref?: FileReference }> {
@@ -81,6 +82,7 @@ export default function ChatPane({
   onFileReferenceClick,
   isLoading,
   isConnected,
+  error,
 }: ChatPaneProps) {
   const [inputValue, setInputValue] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -157,29 +159,32 @@ export default function ChatPane({
                   </p>
                 </div>
               ) : (
-                activeThread.messages.map((message) => (
-                  <div key={message.id} className={`message ${message.role}`}>
-                    <div className="message-header">
-                      <span className="message-role">
-                        {message.role === 'user' ? 'You' : 'Agent'}
-                      </span>
-                      <span className="message-time">
-                        {new Date(message.timestamp).toLocaleTimeString()}
-                      </span>
+                activeThread.messages
+                  .filter((message) => message.content && message.content.trim() !== '')
+                  .map((message) => (
+                    <div key={message.id} className={`message ${message.role}`}>
+                      <div className="message-header">
+                        <span className="message-role">
+                          {message.role === 'user' ? 'You' : 'Agent'}
+                        </span>
+                        <span className="message-time">
+                          {new Date(message.timestamp).toLocaleTimeString()}
+                        </span>
+                      </div>
+                      <div className="message-content">
+                        <MessageContent
+                          content={message.content}
+                          onFileReferenceClick={onFileReferenceClick}
+                        />
+                      </div>
                     </div>
-                    <div className="message-content">
-                      <MessageContent
-                        content={message.content}
-                        onFileReferenceClick={onFileReferenceClick}
-                      />
-                    </div>
-                  </div>
-                ))
+                  ))
               )}
               {isLoading && (
                 <div className="message assistant loading">
                   <div className="message-header">
                     <span className="message-role">Agent</span>
+                    <span className="thinking-label">thinking...</span>
                   </div>
                   <div className="message-content">
                     <span className="typing-indicator">
@@ -188,6 +193,12 @@ export default function ChatPane({
                       <span></span>
                     </span>
                   </div>
+                </div>
+              )}
+              {error && (
+                <div className="chat-error">
+                  <span className="error-icon">⚠</span>
+                  <span className="error-message">{error}</span>
                 </div>
               )}
               <div ref={messagesEndRef} />
