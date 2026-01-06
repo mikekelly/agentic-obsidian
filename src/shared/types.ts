@@ -53,6 +53,8 @@ export type WSMessageType =
   | 'chat:response'
   | 'chat:error'
   | 'chat:stream'
+  | 'chat:stream:status'
+  | 'chat:stream:delta'
   | 'chat:stream:end'
   | 'file:changed'
   | 'git:status:updated';
@@ -78,6 +80,17 @@ export interface ChatStreamPayload {
   threadId: string;
   messageId: string;
   chunk: string;
+}
+
+export interface ChatStreamStatusPayload {
+  threadId: string;
+  status: string;
+  toolName?: string;
+}
+
+export interface ChatStreamDeltaPayload {
+  threadId: string;
+  delta: string;
 }
 
 export interface FileChangedPayload {

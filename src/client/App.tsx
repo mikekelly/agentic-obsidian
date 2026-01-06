@@ -4,7 +4,7 @@ import ChatPane from './components/ChatPane';
 import FileViewer from './components/FileViewer';
 import { useApi } from './hooks/useApi';
 import { useWebSocket } from './hooks/useWebSocket';
-import type { KnowledgeBase, FileTreeNode, FileChange, ChatThread, ChatMessage, FileReference, WSMessage, ChatResponsePayload } from '../shared/types';
+import type { KnowledgeBase, FileTreeNode, FileChange, ChatThread, ChatMessage, FileReference, WSMessage, ChatResponsePayload, ChatStreamStatusPayload, ChatStreamDeltaPayload } from '../shared/types';
 
 export default function App() {
   // Knowledge base state
@@ -25,6 +25,8 @@ export default function App() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [streamingStatus, setStreamingStatus] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState<string>('');
 
   // API and WebSocket
   const api = useApi();
@@ -116,6 +118,8 @@ export default function App() {
   useEffect(() => {
     const unsubResponse = subscribe('chat:response', (message: WSMessage) => {
       const payload = message.payload as ChatResponsePayload;
+      const isAssistantMessage = payload.message.role === 'assistant';
+
       setThreads((prev) =>
         prev.map((thread) => {
           if (thread.id === payload.threadId) {
@@ -131,21 +135,51 @@ export default function App() {
           return thread;
         })
       );
-      setChatLoading(false);
+
+      // Only clear loading state when we receive the assistant's response
+      if (isAssistantMessage) {
+        setStreamingStatus(null);
+        setStreamingText('');
+        setChatLoading(false);
+      }
     });
 
     const unsubError = subscribe('chat:error', (message: WSMessage) => {
       const errorPayload = message.payload as { error: string };
       console.error('Chat error:', errorPayload.error);
       setChatError(errorPayload.error);
+      setStreamingStatus(null);
+      setStreamingText('');
       setChatLoading(false);
+    });
+
+    const unsubStatus = subscribe('chat:stream:status', (message: WSMessage) => {
+      const payload = message.payload as ChatStreamStatusPayload;
+      if (payload.threadId === activeThreadId) {
+        setStreamingStatus(payload.status);
+      }
+    });
+
+    const unsubDelta = subscribe('chat:stream:delta', (message: WSMessage) => {
+      const payload = message.payload as ChatStreamDeltaPayload;
+      if (payload.threadId === activeThreadId) {
+        setStreamingText((prev) => prev + payload.delta);
+      }
+    });
+
+    const unsubEnd = subscribe('chat:stream:end', (message: WSMessage) => {
+      // Stream ended, waiting for final response
+      setStreamingStatus('Finishing up...');
     });
 
     return () => {
       unsubResponse();
       unsubError();
+      unsubStatus();
+      unsubDelta();
+      unsubEnd();
     };
-  }, [subscribe]);
+  }, [subscribe, activeThreadId]);
 
   // Handlers
   const handleCreateKnowledgeBase = async () => {
@@ -285,6 +319,8 @@ export default function App() {
               isLoading={chatLoading}
               isConnected={isConnected}
               error={chatError}
+              streamingStatus={streamingStatus}
+              streamingText={streamingText}
             />
             <FileViewer
               filePath={selectedFile}

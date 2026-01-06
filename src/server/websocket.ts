@@ -1,8 +1,8 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { Server } from 'http';
-import { getAgent, removeAgent } from './agent/index.js';
+import { getAgent, removeAgent, type StreamEvent } from './agent/index.js';
 import { getChatStore } from './services/chatStore.js';
-import type { WSMessage, ChatRequestPayload, ChatResponsePayload, ChatStreamPayload } from '../shared/types.js';
+import type { WSMessage, ChatRequestPayload, ChatResponsePayload, ChatStreamStatusPayload, ChatStreamDeltaPayload } from '../shared/types.js';
 
 const chatStore = getChatStore();
 
@@ -79,8 +79,54 @@ async function handleChatMessage(
       agent.loadHistory(thread.messages.slice(0, -1));
     }
 
-    // Get agent response
-    const agentResponse = await agent.chat(message);
+    // Stream callback to send status updates to client
+    const onStream = (event: StreamEvent) => {
+      if (event.type === 'status') {
+        const statusMsg: WSMessage = {
+          type: 'chat:stream:status',
+          threadId,
+          payload: {
+            threadId,
+            status: event.content || '',
+            toolName: event.toolName,
+          } as ChatStreamStatusPayload,
+        };
+        ws.send(JSON.stringify(statusMsg));
+      } else if (event.type === 'tool_use') {
+        const statusMsg: WSMessage = {
+          type: 'chat:stream:status',
+          threadId,
+          payload: {
+            threadId,
+            status: `Using ${event.toolName}...`,
+            toolName: event.toolName,
+          } as ChatStreamStatusPayload,
+        };
+        ws.send(JSON.stringify(statusMsg));
+      } else if (event.type === 'text_delta') {
+        const deltaMsg: WSMessage = {
+          type: 'chat:stream:delta',
+          threadId,
+          payload: {
+            threadId,
+            delta: event.content || '',
+          } as ChatStreamDeltaPayload,
+        };
+        ws.send(JSON.stringify(deltaMsg));
+      } else if (event.type === 'done') {
+        const endMsg: WSMessage = {
+          type: 'chat:stream:end',
+          threadId,
+          payload: { threadId },
+        };
+        ws.send(JSON.stringify(endMsg));
+      } else if (event.type === 'error') {
+        sendError(ws, event.content || 'Unknown error', threadId);
+      }
+    };
+
+    // Get agent response with streaming
+    const agentResponse = await agent.chatWithStreaming(message, onStream);
 
     // Only save and send if there's actual content
     if (agentResponse.content && agentResponse.content.trim() !== '') {
@@ -91,7 +137,7 @@ async function handleChatMessage(
         fileReferences: agentResponse.fileReferences,
       });
 
-      // Send response
+      // Send final response
       const response: WSMessage = {
         type: 'chat:response',
         threadId,

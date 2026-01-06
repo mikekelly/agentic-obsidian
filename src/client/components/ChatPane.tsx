@@ -13,6 +13,8 @@ interface ChatPaneProps {
   isLoading: boolean;
   isConnected: boolean;
   error: string | null;
+  streamingStatus: string | null;
+  streamingText: string;
 }
 
 function parseFileReferences(content: string): Array<{ type: 'text' | 'fileRef'; value: string; ref?: FileReference }> {
@@ -83,6 +85,8 @@ export default function ChatPane({
   isLoading,
   isConnected,
   error,
+  streamingStatus,
+  streamingText,
 }: ChatPaneProps) {
   const [inputValue, setInputValue] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -184,14 +188,21 @@ export default function ChatPane({
                 <div className="message assistant loading">
                   <div className="message-header">
                     <span className="message-role">Agent</span>
-                    <span className="thinking-label">thinking...</span>
+                    <span className="thinking-label">{streamingStatus || 'thinking...'}</span>
                   </div>
                   <div className="message-content">
-                    <span className="typing-indicator">
-                      <span></span>
-                      <span></span>
-                      <span></span>
-                    </span>
+                    {streamingText ? (
+                      <MessageContent
+                        content={streamingText}
+                        onFileReferenceClick={onFileReferenceClick}
+                      />
+                    ) : (
+                      <span className="typing-indicator">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                      </span>
+                    )}
                   </div>
                 </div>
               )}
