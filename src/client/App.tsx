@@ -61,6 +61,27 @@ export default function App() {
     });
   }, [selectedKb]);
 
+  // Poll for file tree and git status changes
+  useEffect(() => {
+    if (!selectedKb) return;
+
+    const POLL_INTERVAL = 2000; // 2 seconds
+
+    const pollUpdates = async () => {
+      // Refresh file tree
+      const newFileTree = await api.getFileTree(selectedKb);
+      if (newFileTree) setFileTree(newFileTree);
+
+      // Refresh git status
+      const newGitChanges = await api.getGitStatus(selectedKb);
+      setGitChanges(newGitChanges);
+    };
+
+    const intervalId = setInterval(pollUpdates, POLL_INTERVAL);
+
+    return () => clearInterval(intervalId);
+  }, [selectedKb, api]);
+
   // Load file content when selected
   useEffect(() => {
     if (!selectedKb || !selectedFile) {
@@ -71,6 +92,24 @@ export default function App() {
     api.getFileContent(selectedKb, selectedFile).then(setFileContent);
     setHighlightLine(null);
   }, [selectedKb, selectedFile]);
+
+  // Poll for file content changes when a file is selected
+  useEffect(() => {
+    if (!selectedKb || !selectedFile) return;
+
+    const POLL_INTERVAL = 2000; // 2 seconds
+
+    const pollFileContent = async () => {
+      const newContent = await api.getFileContent(selectedKb, selectedFile);
+      if (newContent !== null) {
+        setFileContent(newContent);
+      }
+    };
+
+    const intervalId = setInterval(pollFileContent, POLL_INTERVAL);
+
+    return () => clearInterval(intervalId);
+  }, [selectedKb, selectedFile, api]);
 
   // Subscribe to WebSocket messages
   useEffect(() => {
